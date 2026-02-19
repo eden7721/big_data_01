@@ -1,0 +1,173 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <title>Dashboard Móvil - Ventas</title>
+
+    <!-- Bootstrap responsive -->
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css" rel="stylesheet">
+    
+    <!-- Chart.js -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+
+    <script>
+  // Definir ancho máximo para considerar "móvil"
+  const maxMobileWidth = 768; // px, típico para móviles
+
+  // Verificar al cargar la página
+  if (window.innerWidth > maxMobileWidth) {
+    // Redirige a la página principal si es más ancho que un móvil
+    window.location.href = "/";
+  }
+
+  // Opcional: también reaccionar si el usuario cambia tamaño de ventana
+  window.addEventListener("resize", () => {
+    if (window.innerWidth > maxMobileWidth) {
+      window.location.href = "/";
+    }
+  });
+</script>
+
+    <style>
+        body { background-color: #f8f9fa; padding: 10px; }
+        .card { margin-bottom: 15px; }
+        .card h5 { font-size: 1rem; }
+        .small-chart { height: 200px; }
+    </style>
+</head>
+
+<body>
+
+<div class="container">
+
+    <h3 class="text-center mb-3">📊 Dashboard Ventas - Móvil</h3>
+
+    <!-- Selector de temporada -->
+    <div class="mb-3">
+        <label for="temporadaSelect" class="form-label">Filtrar por temporada</label>
+        <select id="temporadaSelect" class="form-select">
+            <option value="">Todas las temporadas</option>
+            <option value="Verano">Verano</option>
+            <option value="Invierno">Invierno</option>
+        </select>
+    </div>
+
+    <button class="btn btn-primary w-100 mb-4" onclick="cargarReportes()">Cargar Reportes</button>
+
+    <!-- Tarjeta producto estrella -->
+    <div class="card text-white bg-success">
+        <div class="card-body">
+            <h5>Producto Estrella</h5>
+            <p id="productoEstrella" class="mb-0"></p>
+        </div>
+    </div>
+
+    <!-- Top Alta/Baja Demanda -->
+    <div class="row">
+        <div class="col-6">
+            <div class="card">
+                <div class="card-body">
+                    <h5>Top Alta Demanda</h5>
+                    <ul id="topAlta" class="list-group list-group-flush"></ul>
+                </div>
+            </div>
+        </div>
+        <div class="col-6">
+            <div class="card">
+                <div class="card-body">
+                    <h5>Top Baja Demanda</h5>
+                    <ul id="topBaja" class="list-group list-group-flush"></ul>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Ventas por categoría -->
+    <div class="card mt-3">
+        <div class="card-body">
+            <h5>Ventas por Categoría</h5>
+            <canvas id="categoriaChart" class="small-chart"></canvas>
+        </div>
+    </div>
+
+    <!-- Ingresos por producto -->
+    <div class="card mt-3">
+        <div class="card-body">
+            <h5>Ingresos por Producto</h5>
+            <ul id="ingresosProducto" class="list-group list-group-flush"></ul>
+        </div>
+    </div>
+
+</div>
+
+<script>
+let categoriaChart;
+
+// Función para cargar reportes desde backend
+async function cargarReportes() {
+    const temporada = document.getElementById("temporadaSelect").value;
+    let url = "/reportes";
+    if (temporada) url += `?temporada=${temporada}`;
+
+    const response = await fetch(url);
+    const data = await response.json();
+
+    // Producto estrella
+    const estrella = data.producto_estrella;
+    document.getElementById("productoEstrella").textContent =
+        estrella.producto ? `${estrella.producto} - ${estrella.cantidad} ventas` : "No hay datos";
+
+    // Top Alta Demanda
+    const topAltaList = document.getElementById("topAlta");
+    topAltaList.innerHTML = "";
+    data.top_alta.forEach(item => {
+        const li = document.createElement("li");
+        li.className = "list-group-item";
+        li.textContent = `${item.producto} - ${item.cantidad}`;
+        topAltaList.appendChild(li);
+    });
+
+    // Top Baja Demanda
+    const topBajaList = document.getElementById("topBaja");
+    topBajaList.innerHTML = "";
+    data.top_baja.forEach(item => {
+        const li = document.createElement("li");
+        li.className = "list-group-item";
+        li.textContent = `${item.producto} - ${item.cantidad}`;
+        topBajaList.appendChild(li);
+    });
+
+    // Ventas por categoría - gráfico
+    const ctx = document.getElementById("categoriaChart");
+    if (categoriaChart) categoriaChart.destroy();
+    categoriaChart = new Chart(ctx, {
+        type: "pie",
+        data: {
+            labels: data.ventas_categoria.map(c => c.categoria),
+            datasets: [{
+                data: data.ventas_categoria.map(c => c.cantidad),
+                backgroundColor: [
+                    "#198754", "#ffc107", "#0d6efd", "#dc3545", "#6c757d"
+                ]
+            }]
+        },
+        options: {
+            responsive: true,
+            plugins: { legend: { position: 'bottom' } }
+        }
+    });
+
+    // Ingresos por producto
+    const ingresosList = document.getElementById("ingresosProducto");
+    ingresosList.innerHTML = "";
+    data.ingresos_producto.forEach(item => {
+        const li = document.createElement("li");
+        li.className = "list-group-item";
+        li.textContent = `${item.producto} - $${item.total_venta.toFixed(2)}`;
+        ingresosList.appendChild(li);
+    });
+}
+</script>
+
+</body>
+</html>
